@@ -26,7 +26,7 @@ ferns_raw <- ferns_raw |>
   select(
     key, species, scientificName, taxonRank,
     decimalLatitude, decimalLongitude, coordinateUncertaintyInMeters,
-    year, institutionCode, catalogNumber
+    elevation, year, institutionCode, catalogNumber
   )
 
 #Save raw data
@@ -104,3 +104,14 @@ richness_map <- ggplot() +
 
 # Save map
 ggsave("results/richness_map.png", richness_map, width = 6, height = 6)
+
+# Mean richness by latitude cell (occupied cells only)
+richness |>
+  summarise(mean_richness = mean(richness), .by = lat_cell) |>
+  ggplot(aes(x = lat_cell, y = mean_richness)) +
+  geom_line() +
+  geom_point() +
+  labs(x = "緯度", y = "平均種数") +
+  theme_bw()
+
+ggsave("results/richness_by_lat.png", width = 6, height = 6)
