@@ -21,7 +21,6 @@ ferns_gbif$meta$count
 
 ferns_raw <- ferns_gbif$data
 
-
 #Select only needed columns
 ferns_raw <- ferns_raw |>
   select(
@@ -32,3 +31,36 @@ ferns_raw <- ferns_raw |>
 
 #Save raw data
 write_csv(ferns_raw, "data_raw/hymenophyllaceae_gbif.csv")
+
+#Load raw data from file
+ferns_raw <- read.csv("data_raw/hymenophyllaceae_gbif.csv")
+
+select(ferns_raw, species, lat = decimalLatitude, long = decimalLongitude)
+
+ferns_raw |> select(species, lat = decimalLatitude, long = decimalLongitude)
+
+# use filter() to choose rows based on condition
+ferns_raw |> filter(year >= 2020)
+
+# use mutate() to change the contents of a column
+ferns_raw |> 
+  filter(!is.na(coordinateUncertaintyInMeters)) |>
+  mutate(uncertainly_km = coordinateUncertaintyInMeters / 1000) |>
+  select(coordinateUncertaintyInMeters, uncertainly_km)
+
+ferns_raw |> count(taxonRank, sort = TRUE)  
+
+ferns_raw |>
+  distinct(species) |>
+  nrow()
+
+ferns_raw |> count(species, sort = TRUE)
+
+
+ferns <- ferns_raw |>
+  filter(!is.na(species)) |>                          # 種名がある
+  mutate(coordinateUncertaintyInMeters =
+           replace_na(coordinateUncertaintyInMeters, 0)) |> # 誤差 NA → 0
+  filter(coordinateUncertaintyInMeters <= 10000) |>    # 座標の誤差 10km 以下
+  select(species, lat = decimalLatitude, long = decimalLongitude) |>
+  distinct()                                           # 重複を除く
