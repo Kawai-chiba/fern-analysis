@@ -56,6 +56,18 @@ ferns_raw |>
 
 ferns_raw |> count(species, sort = TRUE)
 
+# Top 10 species by number of records
+ferns_raw |>
+  filter(!is.na(species)) |>
+  count(species, sort = TRUE, name = "n_records") |>
+  slice_head(n = 10) |>
+  ggplot(aes(x = n_records, y = reorder(species, n_records))) +
+  geom_col() +
+  labs(x = "記録数", y = NULL) +
+  theme_bw()
+
+ggsave("results/top10_species.png", width = 6, height = 4)
+
 
 ferns <- ferns_raw |>
   filter(!is.na(species)) |>                          # 種名がある
@@ -98,8 +110,11 @@ richness_map <- ggplot() +
     data = richness,
     aes(x = long_cell, y = lat_cell, fill = richness)
   ) +
-  scale_fill_viridis_c() +
-  labs(x = NULL, y = NULL, fill = "Richness") +
+  scale_fill_distiller(palette = "YlOrRd", direction = 1) +
+  labs(
+    title = "コケシノブ科の種数分布（0.2°グリッド）",
+    x = NULL, y = NULL, fill = "種数"
+  ) +
   theme_bw()
 
 # Save map
