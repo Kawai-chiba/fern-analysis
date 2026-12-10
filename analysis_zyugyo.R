@@ -5,6 +5,8 @@ dir.create("results", showWarnings = FALSE)
 # Load packages
 library(tidyverse)
 library(rgbif)
+library(ftolr)
+library(ape)
 
 #GBIF records search
 ferns_gbif <- occ_search(
@@ -130,3 +132,49 @@ richness |>
   theme_bw()
 
 ggsave("results/richness_by_lat.png", width = 6, height = 6)
+
+
+# Phylogenetic diversity analysis
+fern_tree <- ft_tree(drop_og = TRUE)
+
+# Trim tree to Hymenophyllaceae
+ferns_grid <- ferns_grid |>
+  mutate(species_tree = str_replace(species, " ", "_"))
+
+species_list <- ferns_grid |>
+  distinct(species_tree) |>
+  mutate(in_tree = species_tree %in% fern_tree$tip.label)
+
+species_list |>
+  count(in_tree)
+
+hymeno_tree <- keep.tip(
+  fern_tree,
+  species_list |>
+    filter(in_tree) |>
+    pull(species_tree)
+)
+plot(hymeno_tree, cex = 0.8)
+
+# make function to calculate PD
+calc_pd <- function(species, tree) {
+  sub_tree <- keep.tip(tree, species)   # 群集の種だけの系統樹
+  sum(sub_tree$edge.length)             # 枝の長さの合計
+}
+
+#try out our function
+calc_pd(c("Hymenophyllum_barbatum", "Crepidomanes_parvulum"), hymeno_tree)
+
+calc_pd(c("Hymenophyllum_barbatum", "Hymenophyllum_polyanthos"), hymeno_tree)
+
+# calculate PD by grid cell
+pd_by_cell <- ferns_grid |>
+  filter(species_tree %in% hymeno_tree$tip.label) |>
+  group_by(lat_cell, long_cell) |>
+  filter(n() >= 2) |>                     # 2種以上の地点
+  summarize(
+    richness = n(),
+    pd       = calc_pd(species_tree, hymeno_tree),
+    .groups  = "drop"
+  )
+
