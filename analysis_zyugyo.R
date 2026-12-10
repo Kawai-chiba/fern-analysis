@@ -178,3 +178,9 @@ pd_by_cell <- ferns_grid |>
     .groups  = "drop"
   )
 
+# Richness vs phylogenetic diversity per grid cell
+ggplot(pd_by_cell, aes(x = richness, y = pd)) +
+  geom_point(alpha = 0.5) +
+  labs(x = "種数", y = "系統多様性（PD）") +
+  theme_bw()
+
