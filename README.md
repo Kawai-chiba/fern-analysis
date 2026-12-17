@@ -16,7 +16,7 @@ GBIF の標本データ（1980年以降）と FTOLを使って、
 - `results/`: 作成した図
 
 ## 再現方法
-1. `analysis_zyugyo.R` を上から実行する
+1. `analysis_zyugyo.R`を上から実行する
 2. `results/` に図ができる
 
 ## 解析の流れ
