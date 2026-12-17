@@ -194,3 +194,20 @@ pd_scatter <- ggplot(pd_by_cell, aes(x = richness, y = pd)) +
   theme_bw()
 
 ggsave("results/pd_vs_richness_nz.png", pd_scatter, width = 6, height = 5)
+
+# Phylogenetic diversity (PD) map
+pd_map <- ggplot() +
+  geom_sf(data = nz, fill = "grey90", color = "grey60") +
+  geom_tile(
+    data = pd_by_cell,
+    aes(x = long_cell, y = lat_cell, fill = pd)
+  ) +
+  scale_fill_distiller(palette = "YlGnBu", direction = 1) +
+  coord_sf(xlim = c(166, 179), ylim = c(-48, -34)) +
+  labs(
+    title = "シシガシラ科の系統的多様性（PD）分布（ニュージーランド）",
+    x = NULL, y = NULL, fill = "PD"
+  ) +
+  theme_bw()
+
+ggsave("results/pd_map_nz.png", pd_map, width = 6, height = 6)
