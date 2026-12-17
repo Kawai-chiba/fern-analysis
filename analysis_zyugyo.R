@@ -10,8 +10,8 @@ library(ape)
 
 #GBIF records search
 ferns_gbif <- occ_search(
-  scientificName = "Hymenophyllaceae",   # コケシノブ科
-  country        = "JP",                  # 日本
+  scientificName = "Blechnaceae",         # シシガシラ科
+  country        = "NZ",                  # ニュージーランド
   hasCoordinate  = TRUE,                  # 緯度経度がある
   basisOfRecord  = "PRESERVED_SPECIMEN",  # 標本
   year           = "1980,2026",           # 1980年以降
@@ -32,10 +32,10 @@ ferns_raw <- ferns_raw |>
   )
 
 #Save raw data
-write_csv(ferns_raw, "data_raw/hymenophyllaceae_gbif.csv")
+write_csv(ferns_raw, "data_raw/blechnaceae_nz_gbif.csv")
 
 #Load raw data from file
-ferns_raw <- read.csv("data_raw/hymenophyllaceae_gbif.csv")
+ferns_raw <- read.csv("data_raw/blechnaceae_nz_gbif.csv")
 
 select(ferns_raw, species, lat = decimalLatitude, long = decimalLongitude)
 
@@ -47,8 +47,8 @@ ferns_raw |> filter(year >= 2020)
 # use mutate() to change the contents of a column
 ferns_raw |> 
   filter(!is.na(coordinateUncertaintyInMeters)) |>
-  mutate(uncertainly_km = coordinateUncertaintyInMeters / 1000) |>
-  select(coordinateUncertaintyInMeters, uncertainly_km)
+  mutate(uncertainty_km = coordinateUncertaintyInMeters / 1000) |>
+  select(coordinateUncertaintyInMeters, uncertainty_km)
 
 ferns_raw |> count(taxonRank, sort = TRUE)  
 
@@ -68,7 +68,7 @@ ferns_raw |>
   labs(x = "記録数", y = NULL) +
   theme_bw()
 
-ggsave("results/top10_species.png", width = 6, height = 4)
+ggsave("results/top10_species_nz.png", width = 6, height = 4)
 
 
 ferns <- ferns_raw |>
@@ -102,25 +102,27 @@ richness <- ferns_grid |>
 
 
 library(sf)
-japan <- rnaturalearth::ne_countries(
-  country = "Japan", scale = "medium", returnclass = "sf"
+nz <- rnaturalearth::ne_countries(       
+  country = "New Zealand",                
+  scale = "medium", returnclass = "sf"
 )
 
 richness_map <- ggplot() +
-  geom_sf(data = japan, fill = "grey90", color = "grey60") +
+  geom_sf(data = nz, fill = "grey90", color = "grey60") +
   geom_tile(
     data = richness,
     aes(x = long_cell, y = lat_cell, fill = richness)
   ) +
   scale_fill_distiller(palette = "YlOrRd", direction = 1) +
+  coord_sf(xlim = c(166, 179), ylim = c(-48, -34)) +
   labs(
-    title = "コケシノブ科の種数分布（0.2°グリッド）",
+    title ="シシガシラ科の種数分布（ニュージーランド・0.2°グリッド）",
     x = NULL, y = NULL, fill = "種数"
   ) +
   theme_bw()
 
 # Save map
-ggsave("results/richness_map.png", richness_map, width = 6, height = 6)
+ggsave("results/richness_map_nz.png", richness_map, width = 6, height = 6)
 
 # Mean richness by latitude cell (occupied cells only)
 richness |>
@@ -131,13 +133,13 @@ richness |>
   labs(x = "緯度", y = "平均種数") +
   theme_bw()
 
-ggsave("results/richness_by_lat.png", width = 6, height = 6)
+ggsave("results/richness_by_lat_nz.png", width = 6, height = 6)
 
 
 # Phylogenetic diversity analysis
 fern_tree <- ft_tree(drop_og = TRUE)
 
-# Trim tree to Hymenophyllaceae
+# Trim tree to Blechnaceae
 ferns_grid <- ferns_grid |>
   mutate(species_tree = str_replace(species, " ", "_"))
 
@@ -148,13 +150,13 @@ species_list <- ferns_grid |>
 species_list |>
   count(in_tree)
 
-hymeno_tree <- keep.tip(
+blechno_tree <- keep.tip(
   fern_tree,
   species_list |>
     filter(in_tree) |>
     pull(species_tree)
 )
-plot(hymeno_tree, cex = 0.8)
+plot(blechno_tree, cex = 0.8)
 
 # make function to calculate PD
 calc_pd <- function(species, tree) {
@@ -162,21 +164,21 @@ calc_pd <- function(species, tree) {
   sum(sub_tree$edge.length)             # 枝の長さの合計
 }
 
-#try out our function
-calc_pd(c("Hymenophyllum_barbatum", "Crepidomanes_parvulum"), hymeno_tree)
-
-calc_pd(c("Hymenophyllum_barbatum", "Hymenophyllum_polyanthos"), hymeno_tree)
+# try out our function
+test_sp <- head(blechno_tree$tip.label, 2) 
+calc_pd(test_sp, blechno_tree)
 
 # calculate PD by grid cell
 pd_by_cell <- ferns_grid |>
-  filter(species_tree %in% hymeno_tree$tip.label) |>
+  filter(species_tree %in% blechno_tree$tip.label) |>
   group_by(lat_cell, long_cell) |>
   filter(n() >= 2) |>                     # 2種以上の地点
   summarize(
     richness = n(),
-    pd       = calc_pd(species_tree, hymeno_tree),
+    pd       = calc_pd(species_tree, blechno_tree),  
     .groups  = "drop"
   )
+
 
 # Richness vs phylogenetic diversity per grid cell
 ggplot(pd_by_cell, aes(x = richness, y = pd)) +
@@ -184,3 +186,28 @@ ggplot(pd_by_cell, aes(x = richness, y = pd)) +
   labs(x = "種数", y = "系統多様性（PD）") +
   theme_bw()
 
+pd_scatter <- ggplot(pd_by_cell, aes(x = richness, y = pd)) +
+  geom_point(alpha = 0.5) +
+  labs( 
+   title = "ニュージーランド産シシガシラ科の種数と系統的多様性（PD）",
+   x = "種数", y = "系統的多様性（PD）") +
+  theme_bw()
+
+ggsave("results/pd_vs_richness_nz.png", pd_scatter, width = 6, height = 5)
+
+# Phylogenetic diversity (PD) map
+pd_map <- ggplot() +
+  geom_sf(data = nz, fill = "grey90", color = "grey60") +
+  geom_tile(
+    data = pd_by_cell,
+    aes(x = long_cell, y = lat_cell, fill = pd)
+  ) +
+  scale_fill_distiller(palette = "YlGnBu", direction = 1) +
+  coord_sf(xlim = c(166, 179), ylim = c(-48, -34)) +
+  labs(
+    title = "シシガシラ科の系統的多様性（PD）分布（ニュージーランド）",
+    x = NULL, y = NULL, fill = "PD"
+  ) +
+  theme_bw()
+
+ggsave("results/pd_map_nz.png", pd_map, width = 6, height = 6)
